@@ -1,0 +1,540 @@
+{
+  "summary": {
+    "total_findings": 18,
+    "confirmed": 17,
+    "false_positives": 1
+  },
+  "findings": [
+    {
+      "ruleId": "php/PT",
+      "ruleName": "Path traversal via module upload (symlink target)",
+      "severity": "error",
+      "cwe": "",
+      "source": {
+        "type": "HTTP",
+        "location": "modules.php#L40",
+        "variable": "$_FILES['file']"
+      },
+      "taint_flow": [
+        {"file": "modules.php#L40", "function": "(page controller)", "variable": "$_FILES['file']", "operation": "pass"},
+        {"file": "includes/classes/Modules.php#L73", "function": "Modules::upload_module", "variable": "$fileNameArray", "operation": "pass"},
+        {"file": "includes/classes/Modules.php#L418", "function": "Modules::install_module", "variable": "$svxlink_name (mod_name from info.ini)", "operation": "assignment"},
+        {"file": "includes/classes/Modules.php#L320", "function": "Modules::initialize_module", "variable": "$mod_events_d_path", "operation": "concat"},
+        {"file": "includes/classes/Modules.php#L327", "function": "Modules::initialize_module", "variable": "$currLink", "operation": "symlink"}
+      ],
+      "sink": {
+        "type": "File",
+        "location": "includes/classes/Modules.php#L327",
+        "api": "symlink()"
+      },
+      "sanitization": {
+        "present": false,
+        "details": "mod_name from uploaded info.ini is used verbatim to build paths before symlink without normalization or whitelist"
+      },
+      "assessment": {
+        "status": "confirmed",
+        "reason": "User-controlled module name from uploaded zip can include traversal or shell metacharacters and feeds directly into symlink targets in initialize_module()"
+      }
+    },
+    {
+      "ruleId": "php/PT",
+      "ruleName": "Path traversal via module upload (opendir)",
+      "severity": "error",
+      "cwe": "",
+      "source": {
+        "type": "HTTP",
+        "location": "modules.php#L40",
+        "variable": "$_FILES['file']"
+      },
+      "taint_flow": [
+        {"file": "modules.php#L40", "function": "(page controller)", "variable": "$_FILES['file']", "operation": "pass"},
+        {"file": "includes/classes/Modules.php#L73", "function": "Modules::upload_module", "variable": "$fileNameArray", "operation": "pass"},
+        {"file": "includes/classes/Modules.php#L418", "function": "Modules::install_module", "variable": "$svxlink_name", "operation": "assignment"},
+        {"file": "includes/classes/Modules.php#L320", "function": "Modules::initialize_module", "variable": "$mod_events_d_path", "operation": "concat"},
+        {"file": "includes/classes/Modules.php#L866", "function": "Modules::read_dir", "variable": "$path", "operation": "opendir"}
+      ],
+      "sink": {
+        "type": "File",
+        "location": "includes/classes/Modules.php#L866",
+        "api": "opendir()"
+      },
+      "sanitization": {
+        "present": false,
+        "details": "No validation of module name before using it as a directory path in read_dir()"
+      },
+      "assessment": {
+        "status": "confirmed",
+        "reason": "Crafted module name can steer opendir() to attacker-chosen paths during initialization"
+      }
+    },
+    {
+      "ruleId": "php/XSS",
+      "ruleName": "Reflected XSS via module upload alert",
+      "severity": "error",
+      "cwe": "",
+      "source": {
+        "type": "HTTP",
+        "location": "modules.php#L40",
+        "variable": "$_FILES['file']"
+      },
+      "taint_flow": [
+        {"file": "modules.php#L40", "function": "(page controller)", "variable": "$_FILES['file']", "operation": "pass"},
+        {"file": "includes/classes/Modules.php#L73", "function": "Modules::upload_module", "variable": "$fileNameArray", "operation": "pass"},
+        {"file": "includes/classes/Modules.php#L418", "function": "Modules::install_module", "variable": "$mod_ini_array['Module_Info']['display_name']", "operation": "pass"},
+        {"file": "includes/classes/Modules.php#L136", "function": "Modules::upload_module", "variable": "$results['msgText']", "operation": "concat"},
+        {"file": "modules.php#L62", "function": "(page view)", "variable": "$alert", "operation": "echo"}
+      ],
+      "sink": {
+        "type": "XSS",
+        "location": "modules.php#L62",
+        "api": "echo"
+      },
+      "sanitization": {
+        "present": false,
+        "details": "Display name from module info.ini is inserted into HTML alert without escaping"
+      },
+      "assessment": {
+        "status": "confirmed",
+        "reason": "Uploaded module can carry HTML/JS in display_name that is echoed directly in the modules page"
+      }
+    },
+    {
+      "ruleId": "php/XSS",
+      "ruleName": "Reflected XSS in courtesy_tone alerts",
+      "severity": "error",
+      "cwe": "",
+      "source": {
+        "type": "HTTP",
+        "location": "courtesy_tone.php#L18",
+        "variable": "$_POST['action'], $_FILES['file'], $_POST['newFileLabel']"
+      },
+      "taint_flow": [
+        {"file": "courtesy_tone.php#L18", "function": "(page controller)", "variable": "$_POST / $_FILES", "operation": "pass"},
+        {"file": "includes/classes/AudioFiles.php#L230", "function": "AudioFiles::audio_upload_files", "variable": "$fileNameArray['name'][]", "operation": "pass"},
+        {"file": "includes/classes/AudioFiles.php#L292", "function": "AudioFiles::audio_upload_files", "variable": "$results['msgText']", "operation": "concat"},
+        {"file": "courtesy_tone.php#L43", "function": "(page view)", "variable": "$alert", "operation": "echo"}
+      ],
+      "sink": {
+        "type": "XSS",
+        "location": "courtesy_tone.php#L43",
+        "api": "echo"
+      },
+      "sanitization": {
+        "present": false,
+        "details": "File names and labels from user input are embedded in alert HTML without escaping"
+      },
+      "assessment": {
+        "status": "confirmed",
+        "reason": "Attacker-supplied upload filename or label is reflected directly in the alert div"
+      }
+    },
+    {
+      "ruleId": "php/XSS",
+      "ruleName": "Reflected XSS in identification alerts",
+      "severity": "error",
+      "cwe": "",
+      "source": {
+        "type": "HTTP",
+        "location": "identification.php#L18",
+        "variable": "$_POST['action'], $_FILES['file'], $_POST['newFileLabel']"
+      },
+      "taint_flow": [
+        {"file": "identification.php#L18", "function": "(page controller)", "variable": "$_POST / $_FILES", "operation": "pass"},
+        {"file": "includes/classes/AudioFiles.php#L230", "function": "AudioFiles::audio_upload_files", "variable": "$fileNameArray['name'][]", "operation": "pass"},
+        {"file": "includes/classes/AudioFiles.php#L292", "function": "AudioFiles::audio_upload_files", "variable": "$results['msgText']", "operation": "concat"},
+        {"file": "identification.php#L44", "function": "(page view)", "variable": "$alert", "operation": "echo"}
+      ],
+      "sink": {
+        "type": "XSS",
+        "location": "identification.php#L44",
+        "api": "echo"
+      },
+      "sanitization": {
+        "present": false,
+        "details": "User-provided filenames/labels are inserted into alert markup without escaping"
+      },
+      "assessment": {
+        "status": "confirmed",
+        "reason": "Upload names are reflected in the identification page response"
+      }
+    },
+    {
+      "ruleId": "php/XSS",
+      "ruleName": "Host header reflected in restart return URL",
+      "severity": "error",
+      "cwe": "",
+      "source": {
+        "type": "Header",
+        "location": "includes/header.php#L84",
+        "variable": "$_SERVER['HTTP_HOST'] / $_SERVER['REQUEST_URI']"
+      },
+      "taint_flow": [
+        {"file": "includes/header.php#L84", "function": "(header template)", "variable": "$current_page_url", "operation": "concat"},
+        {"file": "includes/header.php#L114", "function": "(header template)", "variable": "$current_page_url", "operation": "echo"}
+      ],
+      "sink": {
+        "type": "XSS",
+        "location": "includes/header.php#L114",
+        "api": "echo"
+      },
+      "sanitization": {
+        "present": false,
+        "details": "Host and request URI are injected into a hidden input without encoding"
+      },
+      "assessment": {
+        "status": "confirmed",
+        "reason": "Spoofed Host header injects arbitrary attribute/content into the rendered form"
+      }
+    },
+    {
+      "ruleId": "php/XSS",
+      "ruleName": "Host header reflected in backup download link",
+      "severity": "error",
+      "cwe": "",
+      "source": {
+        "type": "Header",
+        "location": "includes/classes/BackupRestore.php#L43",
+        "variable": "$_SERVER['HTTP_HOST']"
+      },
+      "taint_flow": [
+        {"file": "includes/classes/BackupRestore.php#L43", "function": "__construct", "variable": "$this->baseDownloadPath", "operation": "concat"},
+        {"file": "includes/classes/BackupRestore.php#L433", "function": "get_backup_files", "variable": "$baseURL", "operation": "concat"},
+        {"file": "includes/classes/BackupRestore.php#L501", "function": "display_backup_files", "variable": "$this->baseDownloadPath", "operation": "echo"}
+      ],
+      "sink": {
+        "type": "XSS",
+        "location": "includes/classes/BackupRestore.php#L501",
+        "api": "echo inside onclick attribute"
+      },
+      "sanitization": {
+        "present": false,
+        "details": "Host header is concatenated into JavaScript string literal without escaping"
+      },
+      "assessment": {
+        "status": "confirmed",
+        "reason": "Host header injection yields JavaScript execution via onclick location assignment"
+      }
+    },
+    {
+      "ruleId": "php/XSS",
+      "ruleName": "Stored XSS in wizard confirmation",
+      "severity": "error",
+      "cwe": "",
+      "source": {
+        "type": "HTTP",
+        "location": "wizard/index.php#L205",
+        "variable": "$_POST values (callSign, GPIO, audio devices)"
+      },
+      "taint_flow": [
+        {"file": "wizard/index.php#L205", "function": "(wizard controller)", "variable": "$_POST[*]", "operation": "assignment to $_SESSION"},
+        {"file": "wizard/index.php#L462", "function": "wizard_confirmation", "variable": "$_SESSION['new_repeater_settings'] / $_SESSION['new_repeater_ports']", "operation": "concat"},
+        {"file": "wizard/index.php#L587", "function": "(page view)", "variable": "$wizardContent", "operation": "print"}
+      ],
+      "sink": {
+        "type": "XSS",
+        "location": "wizard/index.php#L587",
+        "api": "print"
+      },
+      "sanitization": {
+        "present": false,
+        "details": "Wizard data are interpolated into HTML without escaping"
+      },
+      "assessment": {
+        "status": "confirmed",
+        "reason": "User-supplied wizard values are rendered directly in the confirmation step"
+      }
+    },
+    {
+      "ruleId": "php/CommandInjection",
+      "ruleName": "Command injection in ajax_system passthru",
+      "severity": "error",
+      "cwe": "",
+      "source": {
+        "type": "HTTP",
+        "location": "functions/ajax_system.php#L5",
+        "variable": "$_POST['post_service'], $_POST['post_option']"
+      },
+      "taint_flow": [
+        {"file": "functions/ajax_system.php#L5", "function": "(AJAX handler)", "variable": "$_POST[*]", "operation": "assignment"},
+        {"file": "functions/ajax_system.php#L10", "function": "exec_orp_helper", "variable": "$opt1/$opt2", "operation": "concat into command"},
+        {"file": "functions/ajax_system.php#L20", "function": "exec_orp_helper", "variable": "$command", "operation": "passthru"}
+      ],
+      "sink": {
+        "type": "Command",
+        "location": "functions/ajax_system.php#L20",
+        "api": "passthru()"
+      },
+      "sanitization": {
+        "present": false,
+        "details": "User parameters are concatenated into a shell command without quoting or validation"
+      },
+      "assessment": {
+        "status": "confirmed",
+        "reason": "Attacker can execute arbitrary sudo orp_helper arguments via POST"
+      }
+    },
+    {
+      "ruleId": "php/CommandInjection",
+      "ruleName": "Command injection via module name in install",
+      "severity": "error",
+      "cwe": "",
+      "source": {
+        "type": "HTTP",
+        "location": "modules.php#L40",
+        "variable": "$_FILES['file'] (info.ini mod_name)"
+      },
+      "taint_flow": [
+        {"file": "modules.php#L40", "function": "(page controller)", "variable": "$_FILES['file']", "operation": "pass"},
+        {"file": "includes/classes/Modules.php#L418", "function": "Modules::install_module", "variable": "$svxlink_name", "operation": "assignment"},
+        {"file": "includes/classes/Modules.php#L352", "function": "Modules::initialize_module", "variable": "$svxlink_sounds_path", "operation": "concat"},
+        {"file": "includes/classes/Modules.php#L352", "function": "Modules::initialize_module", "variable": "$svxlink_sounds_path", "operation": "exec('rm ' . $svxlink_sounds_path . ' -R')"}
+      ],
+      "sink": {
+        "type": "Command",
+        "location": "includes/classes/Modules.php#L352",
+        "api": "exec()"
+      },
+      "sanitization": {
+        "present": false,
+        "details": "Module name is inserted unquoted into shell commands during initialization"
+      },
+      "assessment": {
+        "status": "confirmed",
+        "reason": "Crafted mod_name with shell metacharacters can break out of path and execute commands"
+      }
+    },
+    {
+      "ruleId": "php/CommandInjection",
+      "ruleName": "Command injection via delete module",
+      "severity": "error",
+      "cwe": "",
+      "source": {
+        "type": "HTTP",
+        "location": "modules.php#L45",
+        "variable": "$_POST['deleteSelectedModule']"
+      },
+      "taint_flow": [
+        {"file": "modules.php#L45", "function": "(page controller)", "variable": "$_POST['deleteSelectedModule']", "operation": "pass"},
+        {"file": "includes/classes/Modules.php#L432", "function": "Modules::remove_module", "variable": "$svxlink_name", "operation": "assignment"},
+        {"file": "includes/classes/Modules.php#L499", "function": "Modules::remove_module", "variable": "$svxlink_name", "operation": "exec('rm ' . $this->modules_path . $svxlink_name . ' -R')"}
+      ],
+      "sink": {
+        "type": "Command",
+        "location": "includes/classes/Modules.php#L499",
+        "api": "exec()"
+      },
+      "sanitization": {
+        "present": false,
+        "details": "Module identifier from POST is concatenated into an rm command without quoting"
+      },
+      "assessment": {
+        "status": "confirmed",
+        "reason": "A crafted module name containing shell metacharacters reaches exec()"
+      }
+    },
+    {
+      "ruleId": "php/FileInclusion",
+      "ruleName": "Dynamic include of module settings from upload-controlled name",
+      "severity": "error",
+      "cwe": "",
+      "source": {
+        "type": "HTTP",
+        "location": "modules.php#L40",
+        "variable": "$_FILES['file'] (info.ini mod_name)"
+      },
+      "taint_flow": [
+        {"file": "modules.php#L40", "function": "(page controller)", "variable": "$_FILES['file']", "operation": "pass"},
+        {"file": "includes/classes/Modules.php#L418", "function": "Modules::install_module", "variable": "$svxlink_name", "operation": "assignment"},
+        {"file": "includes/classes/Modules.php#L527", "function": "Modules::display_settings", "variable": "$mod_settings_file", "operation": "concat"},
+        {"file": "includes/classes/Modules.php#L548", "function": "Modules::display_settings", "variable": "$mod_settings_file", "operation": "include"}
+      ],
+      "sink": {
+        "type": "File",
+        "location": "includes/classes/Modules.php#L548",
+        "api": "include()"
+      },
+      "sanitization": {
+        "present": false,
+        "details": "mod_name from uploaded module is not normalized before being used in include path"
+      },
+      "assessment": {
+        "status": "confirmed",
+        "reason": "An uploaded module can supply a path-traversing mod_name to force inclusion of arbitrary server files"
+      }
+    },
+    {
+      "ruleId": "php/Deserialization",
+      "ruleName": "Unserialize of moduleOptions",
+      "severity": "error",
+      "cwe": "",
+      "source": {
+        "type": "HTTP",
+        "location": "modules.php#L23",
+        "variable": "$_POST['updateModuleSettings']"
+      },
+      "taint_flow": [
+        {"file": "modules.php#L23", "function": "(page controller)", "variable": "$_POST[*]", "operation": "pass"},
+        {"file": "includes/classes/Modules.php#L64", "function": "Modules::save_module_settings", "variable": "$settings_array", "operation": "serialize"},
+        {"file": "includes/classes/Modules.php#L48", "function": "Modules::get_module_settings", "variable": "$module['moduleOptions']", "operation": "unserialize"}
+      ],
+      "sink": {
+        "type": "Other",
+        "location": "includes/classes/Modules.php#L48",
+        "api": "unserialize()"
+      },
+      "sanitization": {
+        "present": true,
+        "details": "Data being unserialized is the exact output of serialize() in save_module_settings; HTTP input is not used as raw serialized payload"
+      },
+      "assessment": {
+        "status": "false_positive",
+        "reason": "User cannot inject arbitrary serialized objects because input is always re-serialized server-side before storage"
+      }
+    },
+    {
+      "ruleId": "php/PT",
+      "ruleName": "Path traversal deleting backup file",
+      "severity": "error",
+      "cwe": "",
+      "source": {
+        "type": "HTTP",
+        "location": "backup.php#L27",
+        "variable": "$_POST['deleteSelectedFile']"
+      },
+      "taint_flow": [
+        {"file": "backup.php#L27", "function": "(page controller)", "variable": "$_POST['deleteSelectedFile']", "operation": "pass"},
+        {"file": "includes/classes/BackupRestore.php#L525", "function": "BackupRestore::deleteBackup", "variable": "$file", "operation": "concat"},
+        {"file": "includes/classes/BackupRestore.php#L530", "function": "BackupRestore::deleteBackup", "variable": "$this->backupPath . $file", "operation": "unlink"}
+      ],
+      "sink": {
+        "type": "File",
+        "location": "includes/classes/BackupRestore.php#L530",
+        "api": "unlink()"
+      },
+      "sanitization": {
+        "present": false,
+        "details": "Provided filename is concatenated directly with backupPath and unlinked"
+      },
+      "assessment": {
+        "status": "confirmed",
+        "reason": "Attacker can supply traversal sequences to delete arbitrary files accessible to the PHP user"
+      }
+    },
+    {
+      "ruleId": "php/PT",
+      "ruleName": "Path traversal deleting courtesy tone",
+      "severity": "error",
+      "cwe": "",
+      "source": {
+        "type": "HTTP",
+        "location": "courtesy_tone.php#L27",
+        "variable": "$_POST['delfile']"
+      },
+      "taint_flow": [
+        {"file": "courtesy_tone.php#L27", "function": "(page controller)", "variable": "$_POST['delfile']", "operation": "pass"},
+        {"file": "includes/classes/AudioFiles.php#L420", "function": "AudioFiles::audio_delete_files", "variable": "$currentFile", "operation": "concat"},
+        {"file": "includes/classes/AudioFiles.php#L425", "function": "AudioFiles::audio_delete_files", "variable": "$deletePath . $currentFile", "operation": "unlink"}
+      ],
+      "sink": {
+        "type": "File",
+        "location": "includes/classes/AudioFiles.php#L425",
+        "api": "unlink()"
+      },
+      "sanitization": {
+        "present": false,
+        "details": "Filename is used directly to build filesystem path"
+      },
+      "assessment": {
+        "status": "confirmed",
+        "reason": "POSTed filename can include traversal to delete arbitrary files"
+      }
+    },
+    {
+      "ruleId": "php/PT",
+      "ruleName": "Path traversal deleting identification audio",
+      "severity": "error",
+      "cwe": "",
+      "source": {
+        "type": "HTTP",
+        "location": "identification.php#L27",
+        "variable": "$_POST['delfile']"
+      },
+      "taint_flow": [
+        {"file": "identification.php#L27", "function": "(page controller)", "variable": "$_POST['delfile']", "operation": "pass"},
+        {"file": "includes/classes/AudioFiles.php#L420", "function": "AudioFiles::audio_delete_files", "variable": "$currentFile", "operation": "concat"},
+        {"file": "includes/classes/AudioFiles.php#L425", "function": "AudioFiles::audio_delete_files", "variable": "$deletePath . $currentFile", "operation": "unlink"}
+      ],
+      "sink": {
+        "type": "File",
+        "location": "includes/classes/AudioFiles.php#L425",
+        "api": "unlink()"
+      },
+      "sanitization": {
+        "present": false,
+        "details": "No validation of filename before unlink"
+      },
+      "assessment": {
+        "status": "confirmed",
+        "reason": "POSTed filename controls absolute path used by unlink()"
+      }
+    },
+    {
+      "ruleId": "php/PT",
+      "ruleName": "Path traversal renaming courtesy tone",
+      "severity": "error",
+      "cwe": "",
+      "source": {
+        "type": "HTTP",
+        "location": "courtesy_tone.php#L23",
+        "variable": "$_POST['oldFileName']"
+      },
+      "taint_flow": [
+        {"file": "courtesy_tone.php#L23", "function": "(page controller)", "variable": "$_POST['oldFileName']", "operation": "pass"},
+        {"file": "includes/classes/AudioFiles.php#L382", "function": "AudioFiles::audio_rename_file", "variable": "$oldFileName", "operation": "concat"},
+        {"file": "includes/classes/AudioFiles.php#L397", "function": "AudioFiles::audio_rename_file", "variable": "$oldfile", "operation": "rename"}
+      ],
+      "sink": {
+        "type": "File",
+        "location": "includes/classes/AudioFiles.php#L397",
+        "api": "rename()"
+      },
+      "sanitization": {
+        "present": false,
+        "details": "oldFileName is used directly to form source path for rename"
+      },
+      "assessment": {
+        "status": "confirmed",
+        "reason": "Attacker can supply traversal paths in oldFileName to move arbitrary files"
+      }
+    },
+    {
+      "ruleId": "php/PT",
+      "ruleName": "Path traversal renaming identification audio",
+      "severity": "error",
+      "cwe": "",
+      "source": {
+        "type": "HTTP",
+        "location": "identification.php#L23",
+        "variable": "$_POST['oldFileName']"
+      },
+      "taint_flow": [
+        {"file": "identification.php#L23", "function": "(page controller)", "variable": "$_POST['oldFileName']", "operation": "pass"},
+        {"file": "includes/classes/AudioFiles.php#L382", "function": "AudioFiles::audio_rename_file", "variable": "$oldFileName", "operation": "concat"},
+        {"file": "includes/classes/AudioFiles.php#L397", "function": "AudioFiles::audio_rename_file", "variable": "$oldfile", "operation": "rename"}
+      ],
+      "sink": {
+        "type": "File",
+        "location": "includes/classes/AudioFiles.php#L397",
+        "api": "rename()"
+      },
+      "sanitization": {
+        "present": false,
+        "details": "No normalization of oldFileName before renaming"
+      },
+      "assessment": {
+        "status": "confirmed",
+        "reason": "rename() uses attacker-controlled path"
+      }
+    }
+  ]
+}
